@@ -1,0 +1,29 @@
+name: Build Alterra
+on: [push]
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download and extract Lua 5.4.7
+        run: |
+          curl -L -R -O https://lua.org
+          tar zxf lua-5.4.7.tar.gz
+          rm lua-5.4.7/src/lua.c lua-5.4.7/src/luac.c
+
+      - name: Compile Alterra.dylib
+        run: |
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          clang -c -arch arm64 -isysroot $SDK -miphoneos-version-min=15.0 lua-5.4.7/src/*.c
+          clang++ -dynamiclib -arch arm64 -isysroot $SDK -miphoneos-version-min=15.0 \
+            -Ilua-5.4.7/src -framework UIKit -framework Foundation \
+            *.o Overlay.mm -o Alterra.dylib
+
+      - name: Upload compiled dylib
+        uses: actions/upload-artifact@v4
+        with:
+          name: Alterra-Dylib
+          path: Alterra.dylib
